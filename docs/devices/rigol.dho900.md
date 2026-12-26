@@ -2,7 +2,10 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `rigol.dho900` | Rigol DHO914, DHO924, DHO914S, DHO924S | **partly verified** | the whole programming guide: channels, digital channels, timebase, all 17 trigger types, 34 measurements and statistics, cursors, math and FFT, decoding, search, recording, mask test, generator and Bode plot of the S models, waveform capture, screenshot |
+| `rigol.dho900` | Rigol DHO914, DHO924 | **verified** on a DHO914 | the programming guide without the generator: channels, digital channels, timebase, all 17 trigger types, 34 measurements and statistics, cursors, math and FFT, decoding, search, recording, mask test, saving and loading, network settings, waveform capture, screenshot |
+
+The DHO914S and DHO924S have a generator and a Bode plot. They are other products, this driver does not claim them,
+and they need one of their own from someone who can test it.
 
 Speaks SCPI, over the LAN (port 5555) or USB. What the driver was written from, what is known about the
 connection and what it leaves out are in the `notes` of [its descriptor](../../drivers/rigol/dho900.toml).
@@ -18,6 +21,9 @@ connection and what it leaves out are in the `notes` of [its descriptor](../../d
 - From 50 ms per division on the display rolls, and the instrument refuses the zoom, the mask test, recording and
   UltraAcquire. `timebase.mode` = `roll` changes the scale to that and leaves it there.
 - The voltmeter reads 0 for about two seconds after it is switched on.
+- `navigate.frame.*` pages through the frames of UltraAcquire, not of `record.*`: set `acquire.type` to `ultra`,
+  record with `acquisition.single`, then navigate.
+- Switch `save.overwrite` on before `save.setup`. With it off, `setup.load` did not find the file afterwards.
 - A saved file goes to the instrument (`C:/name.png`) or to a USB stick (`D:/name.png`), not to the computer.
 
 ## What firmware 00.01.03 does differently
@@ -31,13 +37,16 @@ connection and what it leaves out are in the `notes` of [its descriptor](../../d
 - The measurement `VARiance` gives the standard deviation, so the driver calls it `voltage_deviation`.
 - `bus.parallel.bit_order` takes positive and negative, not MSB and LSB as in the guide.
 - `mask.y` does not follow the range in the guide, and `digital.threshold` reads back with a wrong power of ten.
-- The instrument accepts `cursor.track.axis` = `x` and other channels for `timebase.xy_x`, `xy_y` and `xy_z`
-  without an error, but keeps the old value.
+- `cursor.track.axis` is set as asked, but reads back the other axis.
+- `timebase.xy_x`, `xy_y` and `xy_z` kept their old value until `timebase.xy_enabled` was on and the channels displayed.
+- The guide has `*SAV` and `*RCL` for 50 places in the instrument. The firmware refuses every place with `-108`, so
+  the driver has only `save.setup` and `setup.load`, with files.
+- Without the logic probe, names of digital channels are accepted but read back empty.
 
 ## Tested on hardware
 
 | Date | Product and firmware | System | Worked | Not tested | Evidence |
 |---|---|---|---|---|---|
-| 2026-12-26 | DHO914, 00.01.03 | Windows 11, LAN | discovery is by address; every setting that can be read was read, and those of this model outside the network, AUX output and power-on group were written, read back and put back; run, stop, single, force; all 34 measurements asked for, of which eight have a value without a signal (autoscale answers `-200` then); statistics; recording, mask test, search and navigation; 16-bit capture, which agrees with the instrument's own average; screenshot; reset and restart | digital channels with the logic probe; decoded data; saving and loading files and setups; changing the network settings; AUX output; the generator and the Bode plot, which this model does not have | [recording](../../drivers/rigol/sessions/dho914-00.01.03-no-signal.session) |
-| 2026-12-26 | DHO914, 00.01.03 | Windows 11, LAN, channel 1 on the probe compensation output (1 kHz) | autoscale; all 34 measurements, with frequency, average and RMS agreeing with the captured samples; triggering, and not triggering, as the settings say, on edge, pulse, slope, timeout, runt, window, nth edge and pattern; counter, voltmeter, FFT with its list of peaks, sum of two channels, track cursors, delay and phase | other signals; the other trigger types; the accuracy of the values, for which there was no reference | [recording](../../drivers/rigol/sessions/dho914-00.01.03-probe-signal.session) |
-| 2026-12-26 | DHO914, 00.01.03 | Linux (WSL 2), USB | discovery, and the same settings, actions, measurements, capture and screenshot as over the LAN, with the same results; going on after a query without an answer | as over the LAN; USB on Windows | none kept |
+| 2026-12-26 | DHO914, 00.01.03 | Windows 11, LAN | every command except `lan.*` settings, which are in the next row: settings written, read back and put back; all actions; saving to and loading from the instrument; AUX output settings; reset and restart; 16-bit capture and screenshot | DHO924; the logic probe; decoding and triggering on real bus data; a USB stick; what comes out of AUX OUT | recordings of [settings 1](../../drivers/rigol/sessions/dho914-00.01.03-settings-1.session), [2](../../drivers/rigol/sessions/dho914-00.01.03-settings-2.session), [3](../../drivers/rigol/sessions/dho914-00.01.03-settings-3.session), [4](../../drivers/rigol/sessions/dho914-00.01.03-settings-4.session), [5](../../drivers/rigol/sessions/dho914-00.01.03-settings-5.session), [actions](../../drivers/rigol/sessions/dho914-00.01.03-actions.session), [setup, frames and AUX](../../drivers/rigol/sessions/dho914-00.01.03-setup-frames-aux.session), [various](../../drivers/rigol/sessions/dho914-00.01.03-various.session), [counter](../../drivers/rigol/sessions/dho914-00.01.03-counter.session), [saving](../../drivers/rigol/sessions/dho914-00.01.03-saving.session), [restart](../../drivers/rigol/sessions/dho914-00.01.03-restart.session) |
+| 2026-12-26 | DHO914, 00.01.03 | Linux (WSL 2), USB | discovery; the network settings, applied and put back; most settings, all measurements, capture and screenshot, with the same results as over the LAN; going on after a query without an answer | USB on Windows | [recording](../../drivers/rigol/sessions/dho914-00.01.03-network-usb.session) of the network settings |
+| 2026-12-26 | DHO914, 00.01.03 | Windows 11, LAN, channel 1 on the probe compensation output (1 kHz) | autoscale; all 34 measurements, with frequency, average and RMS agreeing with the captured samples; triggering, and not triggering, as the settings say, on edge, pulse, slope, timeout, runt, window, nth edge and pattern; counter, voltmeter, FFT with its list of peaks, sum of two channels, track cursors, delay and phase | other signals; the other trigger types; the accuracy of the values, for which there was no reference | recordings of [the measurements](../../drivers/rigol/sessions/dho914-00.01.03-measurements.session) and [the FFT](../../drivers/rigol/sessions/dho914-00.01.03-probe-signal.session) |

@@ -1,5 +1,5 @@
-# Rigol DHO900 series oscilloscopes: DHO914, DHO924 and their -S variants with
-# a built-in generator.
+# Rigol DHO914 and DHO924 oscilloscopes. The DHO914S and DHO924S, which have a
+# generator and a Bode plot, are other products and need a driver of their own.
 #
 # Written from the DHO800/DHO900 Programming Guide and checked on a DHO914; see
 # docs/devices/rigol.dho900.md for what was tried on it.
@@ -8,31 +8,30 @@ id       = "rigol.dho900"
 name     = "Rigol DHO900 oscilloscope"
 class    = ["oscilloscope"]
 protocol = "scpi"
-status   = "partly_verified"
+status   = "verified"
 coverage = "full"
 notes    = """
-Maps the whole programming guide except the SMB network share (it needs a \
-password), the setup as binary data, the IEEE 488.2 status registers, \
-second names of the same command, and :LA:DELete, which the firmware does not \
-know. Over the LAN the port is 5555; over USB on \
-Windows the instrument needs the WinUSB driver. Many settings work only while \
-their function is on, such as navigate.* after navigate.enabled and \
-math.filter.* with a filter as operator; otherwise the instrument answers -200 \
-or -222. Digital channels as a source need the logic probe. The generator and \
-the Bode plot need a model with an S. The capture tool reads the 1000 points \
-on the screen with 16 bits. The query :CURSor:MANual:YDELta? restarts the \
-instrument's program when the cursors are off (firmware 00.01.03), so it is \
-left out: subtract cursor.manual.ay_value and cursor.manual.by_value instead. \
+Maps the whole programming guide except the generator and the Bode plot, which \
+only the models with an S have, the SMB network share (it needs a password), \
+the setup as binary data, the IEEE 488.2 status registers and second names of \
+the same command. Firmware 00.01.03 does not know :LA:DELete, *SAV and *RCL \
+although the guide has them, so they are left out. Over the LAN the port is \
+5555; over USB on Windows the instrument needs the WinUSB driver. Many \
+settings work only while their function is on, such as navigate.* after \
+navigate.enabled and math.filter.* with a filter as operator; otherwise the \
+instrument answers -200 or -222. Digital channels as a source need the logic \
+probe. The capture tool reads the 1000 points on the screen with 16 bits. The \
+query :CURSor:MANual:YDELta? restarts the instrument's program when the \
+cursors are off (firmware 00.01.03), so it is left out: subtract \
+cursor.manual.ay_value and cursor.manual.by_value instead. \
 Do not send it as a raw command."""
 idn_examples = [
   "RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03",
-  "RIGOL TECHNOLOGIES,DHO914S,DHO9S000000000,00.01.02",
   "RIGOL TECHNOLOGIES,DHO924,DHO9A000000001,00.01.02",
-  "RIGOL TECHNOLOGIES,DHO924S,DHO9S000000001,00.01.02",
 ]
 
 [[match]]
-idn = { manufacturer = "RIGOL TECHNOLOGIES", model = "DHO9[12]4S?" }
+idn = { manufacturer = "RIGOL TECHNOLOGIES", model = "DHO9[12]4" }
 
 [topology]
 channel = { count = 4, scpi = "CHANnel{n}" }
@@ -2532,7 +2531,7 @@ get    = ":CURSor:TRACk:SOURce2?"
 
 [[command]]
 id     = "cursor.track.axis"
-doc    = "Axis along which the cursors are moved. Firmware 00.01.03 does not take x."
+doc    = "Axis along which the cursors are moved. Firmware 00.01.03 sets it as asked but reads back the other axis."
 args   = [
   { name = "value", type = "enum", values = ["X", "Y"] },
 ]
@@ -3623,6 +3622,8 @@ args   = [
 ]
 set    = ":REFerence:COLor {ref},{value}"
 get    = ":REFerence:COLor? {ref}"
+# It takes GRE or GREEN and answers GREE.
+returns = { type = "enum", values = ["GRAY", "GREEn", "BLUE", "RED", "ORANge"] }
 
 [[command]]
 id     = "reference.label"
@@ -4134,7 +4135,7 @@ get    = ":NAVigate:FRAMe:DISPlay:MODE?"
 
 [[command]]
 id     = "navigate.frame.start"
-doc    = "First frame shown. Not while playing."
+doc    = "First frame shown. Not while playing. The frames are those of UltraAcquire: set acquire.type to ultra, record them with acquisition.single, then navigate."
 args   = [
   { name = "value", type = "int", min = 1 },
 ]
@@ -4309,7 +4310,7 @@ action = ":SAVE:IMAGe {path}"
 
 [[command]]
 id     = "save.setup"
-doc    = "Save the settings as a file ending in .stp. C:/ is the instrument, D:/ a USB stick; the name has at most 16 characters."
+doc    = "Save the settings as a file ending in .stp. C:/ is the instrument, D:/ a USB stick; the name has at most 16 characters. Switch save.overwrite on first, or setup.load does not find the file."
 args   = [
   { name = "path", type = "text" },
 ]
@@ -4410,308 +4411,6 @@ args   = [
 action = ":LOAD:SETup {path}"
 settle_ms = 2000
 recalls_settings = true
-
-[[command]]
-id     = "setup.store"
-doc    = "Keep the current settings in one of the 50 places of the instrument. Overwrites what is there."
-args   = [
-  { name = "place", type = "int", min = 0, max = 49 },
-]
-action = "*SAV {place}"
-
-[[command]]
-id     = "setup.recall"
-doc    = "Load the settings from one of the 50 places. Overwrites the current setup."
-safety = "actuate"
-args   = [
-  { name = "place", type = "int", min = 0, max = 49 },
-]
-action = "*RCL {place}"
-settle_ms = 2000
-recalls_settings = true
-
-# ---- Generator (only DHO914S and DHO924S) ----------------------------------
-
-[[command]]
-id     = "generator.output"
-doc    = "Output of the built-in generator. Models without an S have none."
-safety = "actuate"
-args   = [
-  { name = "value", type = "bool" },
-]
-set    = ":SOURce:OUTPut:STATe {value}"
-get    = ":SOURce:OUTPut:STATe?"
-
-[[command]]
-id     = "generator.shape"
-doc    = "Waveform of the generator."
-safety = "actuate"
-args   = [
-  { name = "value", type = "enum", values = ["SINusoid", "SQUare", "RAMP", "DC", "NOISe", "ARB"] },
-]
-set    = ":SOURce:FUNCtion {value}"
-get    = ":SOURce:FUNCtion?"
-
-[[command]]
-id     = "generator.frequency"
-doc    = "Frequency: sine up to 25 MHz, square 15 MHz, arbitrary 10 MHz, ramp 150 kHz."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 25e6 },
-]
-set    = ":SOURce:FREQuency {value}"
-get    = ":SOURce:FREQuency?"
-
-[[command]]
-id     = "generator.phase"
-doc    = "Starting phase."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "deg", min = 0, max = 360 },
-]
-set    = ":SOURce:PHASe {value}"
-get    = ":SOURce:PHASe?"
-
-[[command]]
-id     = "generator.amplitude"
-doc    = "Peak-to-peak amplitude; up to 5 V above 10 MHz."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "V", min = 2e-3, max = 10 },
-]
-set    = ":SOURce:VOLTage:AMPLitude {value}"
-get    = ":SOURce:VOLTage:AMPLitude?"
-
-[[command]]
-id     = "generator.offset"
-doc    = "DC offset. Amplitude and offset together stay within the output range."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "V", min = -5, max = 5 },
-]
-set    = ":SOURce:VOLTage:OFFSet {value}"
-get    = ":SOURce:VOLTage:OFFSet?"
-
-[[command]]
-id     = "generator.symmetry"
-doc    = "Part of the period in which the ramp rises."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "%", min = 0, max = 100 },
-]
-set    = ":SOURce:FUNCtion:RAMP:SYMMetry {value}"
-get    = ":SOURce:FUNCtion:RAMP:SYMMetry?"
-
-[[command]]
-id     = "generator.duty"
-doc    = "Duty cycle of the square wave."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "%", min = 0, max = 100 },
-]
-set    = ":SOURce:FUNCtion:SQUare:DUTY {value}"
-get    = ":SOURce:FUNCtion:SQUare:DUTY?"
-
-[[command]]
-id     = "generator.modulation"
-doc    = "Modulation on or off."
-safety = "actuate"
-args   = [
-  { name = "value", type = "bool" },
-]
-set    = ":SOURce:MOD:STATe {value}"
-get    = ":SOURce:MOD:STATe?"
-
-[[command]]
-id     = "generator.modulation_type"
-doc    = "Kind of modulation."
-safety = "actuate"
-args   = [
-  { name = "value", type = "enum", values = ["AM", "FM", "PM"] },
-]
-set    = ":SOURce:MOD:TYPe {value}"
-get    = ":SOURce:MOD:TYPe?"
-
-[[command]]
-id     = "generator.am_depth"
-doc    = "Depth of the amplitude modulation."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "%", min = 0, max = 120 },
-]
-set    = ":SOURce:MOD:AM:DEPTh {value}"
-get    = ":SOURce:MOD:AM:DEPTh?"
-
-[[command]]
-id     = "generator.fm_deviation"
-doc    = "Deviation of the frequency modulation, at most the carrier frequency."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 25e6 },
-]
-set    = ":SOURce:MOD:FM:DEViation {value}"
-get    = ":SOURce:MOD:FM:DEViation?"
-
-[[command]]
-id     = "generator.pm_deviation"
-doc    = "Deviation of the phase modulation."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "deg", min = 0, max = 360 },
-]
-set    = ":SOURce:MOD:PM:DEViation {value}"
-get    = ":SOURce:MOD:PM:DEViation?"
-
-[[command]]
-id     = "generator.am_frequency"
-doc    = "Frequency of the AM modulation."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 1e6 },
-]
-set    = ":SOURce:MOD:AM:INTernal:FREQuency {value}"
-get    = ":SOURce:MOD:AM:INTernal:FREQuency?"
-
-[[command]]
-id     = "generator.am_shape"
-doc    = "Waveform of the AM modulation."
-safety = "actuate"
-args   = [
-  { name = "value", type = "enum", values = ["SINusoid", "SQUare", "TRIangle", "UPRamp", "DNRamp", "NOISe"] },
-]
-set    = ":SOURce:MOD:AM:INTernal:FUNCtion {value}"
-get    = ":SOURce:MOD:AM:INTernal:FUNCtion?"
-
-[[command]]
-id     = "generator.fm_frequency"
-doc    = "Frequency of the FM modulation."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 1e6 },
-]
-set    = ":SOURce:MOD:FM:INTernal:FREQuency {value}"
-get    = ":SOURce:MOD:FM:INTernal:FREQuency?"
-
-[[command]]
-id     = "generator.fm_shape"
-doc    = "Waveform of the FM modulation."
-safety = "actuate"
-args   = [
-  { name = "value", type = "enum", values = ["SINusoid", "SQUare", "TRIangle", "UPRamp", "DNRamp", "NOISe"] },
-]
-set    = ":SOURce:MOD:FM:INTernal:FUNCtion {value}"
-get    = ":SOURce:MOD:FM:INTernal:FUNCtion?"
-
-[[command]]
-id     = "generator.pm_frequency"
-doc    = "Frequency of the PM modulation."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 1e6 },
-]
-set    = ":SOURce:MOD:PM:INTernal:FREQuency {value}"
-get    = ":SOURce:MOD:PM:INTernal:FREQuency?"
-
-[[command]]
-id     = "generator.pm_shape"
-doc    = "Waveform of the PM modulation."
-safety = "actuate"
-args   = [
-  { name = "value", type = "enum", values = ["SINusoid", "SQUare", "TRIangle", "UPRamp", "DNRamp", "NOISe"] },
-]
-set    = ":SOURce:MOD:PM:INTernal:FUNCtion {value}"
-get    = ":SOURce:MOD:PM:INTernal:FUNCtion?"
-
-[[command]]
-id     = "bode.enabled"
-doc    = "Bode plot on or off. It uses the generator."
-safety = "actuate"
-args   = [
-  { name = "value", type = "bool" },
-]
-set    = ":BODeplot:ENABle {value}"
-get    = ":BODeplot:ENABle?"
-
-[[command]]
-id     = "bode.run"
-doc    = "Start or stop the sweep."
-safety = "actuate"
-args   = [
-  { name = "value", type = "bool" },
-]
-set    = ":BODeplot:RUNStop {value}"
-get    = ":BODeplot:RUNStop?"
-
-[[command]]
-id     = "bode.sweep"
-doc    = "Logarithmic or linear sweep."
-safety = "actuate"
-args   = [
-  { name = "value", type = "enum", values = ["LOG", "LINE"] },
-]
-set    = ":BODeplot:SWEeptype {value}"
-get    = ":BODeplot:SWEeptype?"
-
-[[command]]
-id     = "bode.input"
-doc    = "Channel at the input of the circuit."
-safety = "actuate"
-args   = [
-  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
-]
-set    = ":BODeplot:REF:IN {value}"
-get    = ":BODeplot:REF:IN?"
-
-[[command]]
-id     = "bode.output"
-doc    = "Channel at the output of the circuit."
-safety = "actuate"
-args   = [
-  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
-]
-set    = ":BODeplot:REF:OUT {value}"
-get    = ":BODeplot:REF:OUT?"
-
-[[command]]
-id     = "bode.start"
-doc    = "First frequency."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "Hz", min = 10, max = 24.99e6 },
-]
-set    = ":BODeplot:STARt {value}"
-get    = ":BODeplot:STARt?"
-
-[[command]]
-id     = "bode.stop"
-doc    = "Last frequency."
-safety = "actuate"
-args   = [
-  { name = "value", type = "quantity", unit = "Hz", min = 100, max = 25e6 },
-]
-set    = ":BODeplot:STOP {value}"
-get    = ":BODeplot:STOP?"
-
-[[command]]
-id     = "bode.points"
-doc    = "Points per decade."
-safety = "actuate"
-args   = [
-  { name = "value", type = "int", min = 10, max = 300 },
-]
-set    = ":BODeplot:POINts {value}"
-get    = ":BODeplot:POINts?"
-
-[[command]]
-id     = "bode.amplitude"
-doc    = "Amplitude of the sweep, for the whole range (all) or from one frequency on."
-safety = "actuate"
-args   = [
-  { name = "range", type = "enum", values = ["ALL", "10", "100", "1K", "10K", "100K", "1M", "10M", "25M"] },
-  { name = "value", type = "quantity", unit = "V", min = 20e-3, max = 5 },
-]
-set    = ":BODeplot:VOLTage {range},{value}"
-get    = ":BODeplot:VOLTage? {range}"
 
 # ---- Network ---------------------------------------------------------------
 
@@ -4914,6 +4613,6 @@ settle_ms = 3000
 
 [[command]]
 id     = "system.restart"
-doc    = "Start the instrument again. The connection is lost."
+doc    = "Start the instrument again. The connection is lost, so this ends with a timeout; connect again after about a minute."
 safety = "actuate"
 action = ":SYSTem:RESet"
