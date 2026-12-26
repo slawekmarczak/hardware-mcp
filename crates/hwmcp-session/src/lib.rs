@@ -1941,6 +1941,10 @@ async fn invoke(client: &mut ScpiClient, plan: &Plan, settle: bool) -> Result<Op
         let block = explain_timeout(client, block).await?;
         return Ok(Some(block_text(&block)));
     }
+    if plan.lines {
+        let lines = client.query_lines(&plan.message).await;
+        return explain_timeout(client, lines).await.map(Some);
+    }
     if plan.operation == Operation::Get {
         let response = client.query(&plan.message).await;
         return explain_timeout(client, response).await.map(Some);

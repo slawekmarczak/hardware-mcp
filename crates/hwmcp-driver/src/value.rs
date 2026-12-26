@@ -20,6 +20,8 @@ pub enum Kind {
     Text,
     /// Text of several lines that arrives as a definite-length block. Only for replies.
     Block,
+    /// Text of several lines that ends with an empty line. Only for replies.
+    Lines,
     /// Raw bytes, written in hex (`"0A FF"`). `min` / `max` bound how many.
     Bytes,
     /// An instrument channel number, 1-based.
@@ -222,7 +224,7 @@ impl TypeSpec {
             Kind::Int => json!(self.min.or(self.max).unwrap_or(1.0) as i64),
             Kind::Bool => json!(true),
             Kind::Enum => json!(self.keywords.first().map(|k| k.name.clone()).unwrap_or_default()),
-            Kind::String | Kind::Text | Kind::Block => json!("TEST"),
+            Kind::String | Kind::Text | Kind::Block | Kind::Lines => json!("TEST"),
             Kind::Bytes => json!("00".repeat(self.min.unwrap_or(1.0).max(1.0) as usize)),
             Kind::Channel => json!(1),
         }
@@ -298,7 +300,7 @@ impl TypeSpec {
                 }
                 Ok(text.to_string())
             }
-            Kind::Block => Err(wrong("left out: a block is only a reply")),
+            Kind::Block | Kind::Lines => Err(wrong("left out: this type is only for replies")),
             Kind::Bytes => {
                 let text = value.as_str().ok_or_else(|| wrong("a string of hex bytes"))?;
                 let hex: String = text.chars().filter(|c| *c != ' ').collect();
@@ -360,7 +362,7 @@ impl TypeSpec {
                 None => json!(text),
             },
             Kind::String | Kind::Text => json!(text.trim_matches('"')),
-            Kind::Bytes | Kind::Block => json!(text),
+            Kind::Bytes | Kind::Block | Kind::Lines => json!(text),
             Kind::Channel => channels
                 .and_then(|c| (1..=c.count).find(|&n| Keyword::new(&c.render(n)).matches(text)))
                 .map_or(json!(text), |n| json!(n)),

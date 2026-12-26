@@ -285,7 +285,7 @@ fn waveform_decoding_applies_the_preamble() {
 
 /// The table of decoded data has several lines, so it is read as a block.
 #[test]
-fn a_block_is_a_type_of_reply_only() {
+fn blocks_and_lines_are_types_of_reply_only() {
     let scope = driver("rigol.dho900");
     let bus = json!({ "bus": 1 });
     let plan = scope.plan("bus.data", bus.as_object().unwrap()).unwrap();
@@ -296,6 +296,12 @@ fn a_block_is_a_type_of_reply_only() {
         args = [{ name = "value", type = "block" }]
         action = "X {value}""#;
     assert!(with_command(argument).is_err());
+    assert!(with_command(&argument.replace("block", "lines")).is_err());
+
+    // The list of FFT peaks is plain lines, with an empty one at the end.
+    let math = json!({ "math": 1 });
+    let plan = scope.plan("math.fft.peaks", math.as_object().unwrap()).unwrap();
+    assert!(plan.lines && !plan.block);
 }
 
 /// Format 1 in the preamble means two bytes per sample, the low one first.

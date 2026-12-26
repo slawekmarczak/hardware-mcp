@@ -2967,7 +2967,7 @@ args   = [
   { name = "math", type = "int", min = 1, max = 4 },
 ]
 get    = ":MATH{math}:FFT:SEARch:RES?"
-returns = { type = "string" }
+returns = { type = "lines" }
 
 [[command]]
 id     = "math.filter.type"

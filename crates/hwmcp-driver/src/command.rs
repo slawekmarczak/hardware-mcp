@@ -242,6 +242,8 @@ pub struct Plan {
     pub recalls_settings: bool,
     /// The reply is a definite-length block, not a line.
     pub block: bool,
+    /// The reply is several lines, up to an empty one.
+    pub lines: bool,
 }
 
 impl Command {
@@ -282,9 +284,9 @@ impl Command {
                         e.to_string().trim_start_matches("driver error: ")
                     ))
                 })?;
-            if a.kind == Kind::Block {
+            if matches!(a.kind, Kind::Block | Kind::Lines) {
                 return Err(err(format!(
-                    "argument {:?}: block is only a type of reply",
+                    "argument {:?}: block and lines are only types of reply",
                     a.name
                 )));
             }
@@ -496,6 +498,7 @@ impl Command {
             numbers,
             recalls_settings: self.recalls_settings && operation != Operation::Get,
             block: self.returns.kind == Kind::Block && operation == Operation::Get,
+            lines: self.returns.kind == Kind::Lines && operation == Operation::Get,
         })
     }
 

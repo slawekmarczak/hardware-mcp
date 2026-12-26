@@ -136,7 +136,8 @@ settle_ms = 2000                          # how long the instrument is busy afte
   as `POS`, and both `POS` and `POSITIVE` are recognised in replies.
 - **Reading back.** A value reads back with the type it is written with. For a query-only command, or a
   reply of a different type, add `returns = { type = "enum", values = [...] }`.
-  Text of several lines in a definite-length block (`#9000000026...`) needs `returns = { type = "block" }`.
+  Text of several lines needs `returns = { type = "block" }` when it comes as a definite-length block
+  (`#9000000026...`), and `returns = { type = "lines" }` when it is plain lines with an empty one at the end.
 - **Ranges** are enforced before anything is sent. Declare the instrument's real limits.
 - **Documentation** is what the model searches and reads. Say what the setting does and name its unit.
 
